@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+out/
+data/
+# Figures derived from SynWoodScape images: the dataset licence forbids use or
+# redistribution without a contract, so they are generated locally only
+# (scripts/make_report_figures.py).
+docs/figures/syn_*.png
+*.zip

@@ -1,0 +1,21 @@
+{
+  "bowl": {
+    "flat_radius": 5.0,
+    "wall_extent": 7.0,
+    "wall_height": 5.0,
+    "curvature": 2.0,
+    "aspect_y": 0.8
+  },
+  "blend": {
+    "feather_px": 40.0,
+    "sharpness": 4.0,
+    "photometric": true,
+    "gain_prior": 0.05
+  },
+  "texture": {
+    "width": 4096,
+    "height": 1024,
+    "mesh_u": 256,
+    "mesh_v": 128
+  }
+}
