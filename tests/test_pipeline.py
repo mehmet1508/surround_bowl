@@ -3,7 +3,7 @@ test_pipeline.py
 ================
 
 Integration tests: blending, photometric compensation and the full stitcher
-on a small, freshly ray-traced synthetic frame.
+on the small pre-rendered fixture dataset (see conftest.py).
 """
 
 import numpy as np
@@ -13,29 +13,18 @@ from surround_bowl.blending import feather_map
 from surround_bowl.config import AppConfig, TextureParams
 from surround_bowl.photometric import GainCompensator, overlap_error
 from surround_bowl.stitcher import SurroundViewStitcher, support_column_ranges
-from surround_bowl.synthetic.generate_dataset import apply_imaging_pipeline, ego_mask_from_fraction, render_camera
-from surround_bowl.synthetic.rig import default_rig
-
-_GAINS = {"front": (1.0, 1.0, 1.0), "rear": (0.7, 0.7, 0.7), "left": (1.3, 1.3, 1.3), "right": (1.0, 1.1, 0.9)}
 
 
 @pytest.fixture(scope="module")
-def small_frame():
+def small_frame(mini_rig):
     """
-    Render a low-resolution frame with strong exposure differences.
+    The fixture frame: four 320x240 images with strong exposure differences.
 
-    Inputs:  none.
+    Inputs:  mini_rig - SurroundDataset fixture (conftest.py).
     Outputs: (cameras, images dict, masks dict).
     """
-    cameras = default_rig(320, 240)
-    rng = np.random.default_rng(0)
-    images, masks = {}, {}
-    for cam in cameras:
-        # render_camera(cam, offset, supersample) -> (linear radiance, ego fraction).
-        radiance, ego = render_camera(cam, np.zeros(3), supersample=1)
-        images[cam.name] = apply_imaging_pipeline(radiance, cam, _GAINS[cam.name], rng, ideal=False)
-        masks[cam.name] = ego_mask_from_fraction(ego) > 0
-    return cameras, images, masks
+    # SurroundDataset.load_frame(i) -> {camera name: RGB image}.
+    return mini_rig.cameras, mini_rig.load_frame(0), mini_rig.masks
 
 
 @pytest.fixture(scope="module")
@@ -95,18 +84,19 @@ def test_weights_partition_of_unity(stitcher):
     assert len(stitcher.gain_compensator.pairs) == 4
 
 
-def test_gain_compensation_recovers_exposure(small_frame, stitcher):
+def test_gain_compensation_recovers_exposure(mini_rig, small_frame, stitcher):
     """
     Estimated relative gains invert the simulated exposure differences and
     reduce the photometric seam error.
 
-    Inputs:  small_frame, stitcher - fixtures.
+    Inputs:  mini_rig, small_frame, stitcher - fixtures.
     Outputs: none (assertions).
     """
     _, images, _ = small_frame
     result = stitcher.stitch(images, photometric=True)
     names = [cam.name for cam in stitcher.cameras]
-    applied = np.array([_GAINS[n] for n in names]) ** (1 / 2.2)   # gamma space
+    truth = mini_rig.metadata["ground_truth_exposure_gains"]
+    applied = np.array([truth[n] for n in names]) ** (1 / 2.2)   # gamma space
     recovered = result.gains / result.gains[0]
     expected = applied[0] / applied
     np.testing.assert_allclose(recovered, expected, rtol=0.06)

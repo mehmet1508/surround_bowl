@@ -12,18 +12,17 @@ import pytest
 
 from surround_bowl.camera_model import FisheyeCamera, RadialPolyCamera, camera_from_dict
 from surround_bowl.geometry import camera_rotation_from_mount, mount_angles_from_rotation
-from surround_bowl.synthetic.rig import default_rig
 
 
 @pytest.fixture
-def camera() -> FisheyeCamera:
+def camera(mini_rig) -> FisheyeCamera:
     """
-    A synthetic front camera.
+    The front camera of the fixture rig (Kannala-Brandt, 190 deg).
 
-    Inputs:  none.
-    Outputs: FisheyeCamera.
+    Inputs:  mini_rig - SurroundDataset fixture (conftest.py).
+    Outputs: KannalaBrandtCamera.
     """
-    return default_rig(640, 480)[0]
+    return mini_rig.cameras[0]
 
 
 def test_mount_rotation_axes():

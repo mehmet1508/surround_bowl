@@ -33,7 +33,6 @@ from surround_bowl.dataset import SurroundDataset  # noqa: E402
 from surround_bowl.evaluate import bev_comparison  # noqa: E402
 from surround_bowl.main import make_texture_provider  # noqa: E402
 from surround_bowl.stitcher import SurroundViewStitcher  # noqa: E402
-from surround_bowl.synwoodscape import CAMERA_NAMES, load_camera  # noqa: E402
 from surround_bowl.viewer import BowlViewer  # noqa: E402
 
 # Close top-down pose used for seam close-ups: (position, focal point, up).
@@ -107,12 +106,12 @@ def labelled(image: np.ndarray, text: str) -> np.ndarray:
     return out
 
 
-def synwoodscape_figures(dataset_dir: Path, raw_dir: Path, config_path: Path, out: Path, frame: int) -> None:
+def synwoodscape_figures(dataset_dir: Path, config_path: Path, out: Path, frame: int) -> None:
     """
     Figures for the SynWoodScape experiment.
 
-    Inputs:  dataset_dir - converted dataset (scripts/import_synwoodscape.py).
-             raw_dir     - raw download (for the published calibration).
+    Inputs:  dataset_dir - SynWoodScape subset in the project's dataset layout
+                           (from the shared data archive).
              config_path - bowl configuration for this dataset.
              out         - output folder; frame - frame shown.
     Outputs: none (files written).
@@ -127,22 +126,17 @@ def synwoodscape_figures(dataset_dir: Path, raw_dir: Path, config_path: Path, ou
         viewer.screenshot(out / f"syn_view_{view}.png", view)
     viewer.close()
 
-    # Top-down floor vs ground-truth BEV, published vs corrected calibration.
+    # Top-down floor of the stitched bowl vs the ground-truth BEV image.
     info = dataset.metadata["bev_reference"]
     bev = BevCamera(info["size"], info["fov_deg"], info["height_m"])
-    published = [load_camera(raw_dir / "calibration_data" / f"{cid}.json", fix_roll=False)
-                 for cid in CAMERA_NAMES]
     # bev_comparison(...) -> (metrics, our top-down, reference, mask)
-    m_pub, ours_pub, reference, _ = bev_comparison(
-        dataset, SurroundViewStitcher(published, dataset.masks, config), frame, bev)
-    m_fix, ours_fix, _, _ = bev_comparison(dataset, stitcher, frame, bev)
+    metrics, ours, reference, _ = bev_comparison(dataset, stitcher, frame, bev)
     # Crop to the central +-8 m around the vehicle, where the bowl floor lies.
     half = int(8.0 * bev.focal / bev.height_m)
     crop = slice(bev.size // 2 - half, bev.size // 2 + half)
-    panels = [labelled(ours_pub[crop, crop], f"published calib. NCC {m_pub['gradient_ncc']:.2f}"),
-              labelled(ours_fix[crop, crop], f"corrected calib. NCC {m_fix['gradient_ncc']:.2f}"),
+    panels = [labelled(ours[crop, crop], f"stitched floor, NCC {metrics['gradient_ncc']:.2f}"),
               labelled(reference[crop, crop], "ground-truth BEV")]
-    strip = cv2.resize(np.hstack(panels), (1800, 600), interpolation=cv2.INTER_AREA)
+    strip = cv2.resize(np.hstack(panels), (1200, 600), interpolation=cv2.INTER_AREA)
     cv2.imwrite(str(out / "syn_bev_compare.png"), cv2.cvtColor(strip, cv2.COLOR_RGB2BGR))
 
 
@@ -158,7 +152,6 @@ def main():
     parser.add_argument("--config", type=Path, default=Path("config/default.json"))
     parser.add_argument("--out", type=Path, default=Path("docs/figures"))
     parser.add_argument("--synwoodscape", type=Path, default=Path("data/synwoodscape"))
-    parser.add_argument("--synwoodscape-raw", type=Path, default=Path("data/synwoodscape_raw"))
     parser.add_argument("--synwoodscape-config", type=Path, default=Path("config/synwoodscape.json"))
     parser.add_argument("--synwoodscape-frame", type=int, default=5)
     args = parser.parse_args()
@@ -201,9 +194,8 @@ def main():
         snapshot(viewer, PEDESTRIAN, args.out / f"sharp_{int(sharpness)}.png")
         viewer.close()
 
-    if (args.synwoodscape / "calibration.json").exists() and args.synwoodscape_raw.exists():
-        synwoodscape_figures(args.synwoodscape, args.synwoodscape_raw, args.synwoodscape_config,
-                             args.out, args.synwoodscape_frame)
+    if (args.synwoodscape / "calibration.json").exists():
+        synwoodscape_figures(args.synwoodscape, args.synwoodscape_config, args.out, args.synwoodscape_frame)
     print(f"Figures written to {args.out.resolve()}")
 
 

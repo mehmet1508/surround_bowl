@@ -4,8 +4,8 @@ dataset.py
 
 Loading of a surround-view dataset from disk.
 
-Expected directory layout (written by ``surround_bowl.synthetic.generate_dataset``
-and easy to reproduce for real rigs)::
+Expected directory layout (used by the shared data archive and easy to
+reproduce for real rigs)::
 
     <dataset>/
         calibration.json            rig calibration (see camera_model.py)

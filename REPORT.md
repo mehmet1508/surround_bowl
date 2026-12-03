@@ -1,5 +1,13 @@
 # Surround-view 3D reconstruction with bowl projection — development report
 
+> **Note on data-preparation code.** The code that created the datasets has
+> since been removed from the working tree: the synthetic ray tracer
+> (`surround_bowl/synthetic/`), the SynWoodScape download and import scripts,
+> `synwoodscape.py` and `extrinsic_refinement.py`. The application now reads
+> the ready-made datasets from the shared data archive. Sections 2 and 8 still
+> describe how the data were produced. The removed code is available in the
+> git history at commit `8042b71`.
+
 ## 1. Summary
 
 The application takes four synchronised 190° fisheye images (front, rear, left,
@@ -23,7 +31,8 @@ viewer. In that viewer you can orbit, zoom, pan and snap to preset viewpoints.
   ground-truth bird's-eye view: gradient NCC rises from 0.25 to 0.65.
 * **Performance:** 2.2 s one-off pre-computation, then about 120–160 ms per
   frame for a 4096×1024 bowl texture (4.2 M texels) on the CPU.
-* **Tests:** 26 pytest unit and integration tests pass.
+* **Tests:** 22 pytest unit and integration tests pass. They run on a 470 KB
+  fixture dataset stored in `tests/fixtures/`.
 
 ![chase view](docs/figures/view_chase.png)
 

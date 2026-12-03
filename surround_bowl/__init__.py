@@ -20,7 +20,7 @@ Module map (each module is a black box with a small public API):
     viewer.py          Interactive PyVista viewer for the textured bowl.
     main.py            Command-line entry point of the application.
     evaluate.py        Quantitative seam / registration / BEV metrics.
-    synwoodscape.py    SynWoodScape calibration conversion and ego masks.
-    extrinsic_refinement.py  Extrinsic fine-tuning against a BEV reference.
-    synthetic/         Ray-traced synthetic 4-camera dataset generator.
+
+Datasets are not generated or downloaded by this package; it reads ready-made
+datasets in the layout documented in dataset.py.
 """
