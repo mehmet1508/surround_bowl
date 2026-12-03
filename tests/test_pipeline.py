@@ -157,3 +157,27 @@ def test_extreme_sharpness_does_not_lose_coverage(small_frame, stitcher):
     np.testing.assert_array_equal(sharp.coverage, stitcher.coverage)
     assert np.allclose(sharp.weights.sum(axis=0)[sharp.coverage], 1.0, atol=1e-5)
     assert np.isfinite(sharp.weights).all()
+
+
+def test_dataset_reads_jpeg_frames(tmp_path, mini_rig):
+    """
+    Frames stored as JPEG are indexed and loaded like PNG frames.
+
+    Inputs:  tmp_path - pytest temporary directory; mini_rig - fixture.
+    Outputs: none (assertions).
+    """
+    import shutil
+
+    import cv2
+
+    from surround_bowl.dataset import SurroundDataset
+
+    shutil.copy(mini_rig.root / "calibration.json", tmp_path / "calibration.json")
+    for cam in mini_rig.cameras:
+        folder = tmp_path / "frames" / cam.name
+        folder.mkdir(parents=True)
+        image = cv2.imread(str(mini_rig.root / "frames" / cam.name / "000000.png"))
+        cv2.imwrite(str(folder / "000000.jpg"), image)
+    dataset = SurroundDataset(tmp_path)
+    assert dataset.num_frames == 1
+    assert dataset.load_frame(0)["front"].shape == (240, 320, 3)

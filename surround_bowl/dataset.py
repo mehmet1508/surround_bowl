@@ -14,6 +14,8 @@ reproduce for real rigs)::
         frames/<camera>/<idx>.png   synchronised images, one folder per camera
         reference/<kind>/<idx>.png  optional per-frame references (e.g. "bev")
 
+Frame and reference images may be PNG or JPEG (.png, .jpg, .jpeg).
+
 Images are returned as RGB uint8 arrays; masks as boolean arrays.
 """
 
@@ -27,6 +29,23 @@ from surround_bowl.camera_model import FisheyeCamera, camera_from_dict
 
 # Canonical camera order used throughout the project.
 CAMERA_ORDER = ("front", "rear", "left", "right")
+
+# Accepted image file extensions for frames and references.
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg")
+
+
+def find_image(folder: Path, stem: str):
+    """
+    Image file with a given stem in any accepted format.
+
+    Inputs:  folder - directory to look in; stem - file name without suffix.
+    Outputs: Path of the first existing candidate, or None.
+    """
+    for suffix in IMAGE_SUFFIXES:
+        candidate = folder / f"{stem}{suffix}"
+        if candidate.exists():
+            return candidate
+    return None
 
 
 def load_calibration(path: Path) -> list:
@@ -131,7 +150,8 @@ class SurroundDataset:
         per_camera = {}
         for cam in self.cameras:
             folder = self.root / "frames" / cam.name
-            per_camera[cam.name] = {p.stem: p for p in folder.glob("*.png")} if folder.exists() else {}
+            files = folder.glob("*") if folder.exists() else []
+            per_camera[cam.name] = {p.stem: p for p in files if p.suffix.lower() in IMAGE_SUFFIXES}
         common = set.intersection(*(set(files) for files in per_camera.values()))
         self._stems = sorted(common)
         return [{name: per_camera[name][stem] for name in per_camera} for stem in self._stems]
@@ -145,8 +165,8 @@ class SurroundDataset:
                  grayscale - read single-channel data (labels) unchanged.
         Outputs: image array, or None if the dataset has no such reference.
         """
-        path = self.root / "reference" / kind / f"{self._stems[index % self.num_frames]}.png"
-        if not path.exists():
+        path = find_image(self.root / "reference" / kind, self._stems[index % self.num_frames])
+        if path is None:
             return None
         if grayscale:
             # cv2.imread(..., IMREAD_UNCHANGED) keeps raw single-channel ids.

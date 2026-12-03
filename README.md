@@ -26,6 +26,7 @@ generates or downloads data. Unpack the shared data archive
 |---|---|
 | `data/synthetic` | 8 frames of a ray-traced parking lot, with exact calibration and known per-camera exposure gains |
 | `data/synwoodscape` | 20 SynWoodScape samples (CARLA), with corrected calibration and ground-truth bird's-eye views |
+| `data/avm_slam` | 12 frames of a **real** underground car park (AVM-SLAM dataset), with the dataset's own stitched BEV images as reference |
 
 **SynWoodScape licence:** the data belong to Université de Rouen Normandie and
 ESIGELEC. Any use requires an ad hoc contract
@@ -41,6 +42,7 @@ sections 2 and 8.
 ```bash
 .venv/bin/python -m surround_bowl.main --dataset data/synthetic
 .venv/bin/python -m surround_bowl.main --dataset data/synwoodscape --config config/synwoodscape.json
+.venv/bin/python -m surround_bowl.main --dataset data/avm_slam --config config/avm_slam.json
 ```
 
 | Input | Action |
@@ -82,7 +84,7 @@ A dataset is a folder with:
   `radial_poly` (`coeffs[4], cx, cy, aspect`). Extrinsics are the
   camera-to-vehicle rotation and position, in a vehicle frame with x forward,
   y left, z up.
-* `frames/<camera>/<index>.png`: the synchronised images.
+* `frames/<camera>/<index>.png` (or `.jpg`): the synchronised images.
 * Optionally, `masks/<camera>.png` (ego-body masks, 255 = scene, 0 = own car)
   and `reference/bev/<index>.png` (ground-truth top-down views).
 
