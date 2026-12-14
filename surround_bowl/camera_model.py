@@ -2,9 +2,9 @@
 camera_model.py
 ===============
 
-Fisheye camera models used for dataset synthesis and bowl texture mapping.
+Camera models used for dataset synthesis and bowl texture mapping.
 
-Every model is a *radially symmetric* fisheye: a ray with incidence angle
+Every model is a *radially symmetric* camera: a ray with incidence angle
 theta (angle to the optical axis) lands at image radius r(theta) pixels from
 the principal point, along the ray's azimuth:
 
@@ -29,7 +29,7 @@ frame (see geometry.py): p_world = R @ p_cam + position.
 
 import numpy as np
 
-from surround_bowl.geometry import normalize_rows
+from surround_bowl.geometry import camera_rotation_from_mount, normalize_rows
 
 
 def invert_monotonic(func, derivative, target: np.ndarray, initial: np.ndarray,
@@ -324,12 +324,92 @@ class RadialPolyCamera(FisheyeCamera):
         return {"model": self.model, "coeffs": self.coeffs.tolist(), "aspect": self.aspect}
 
 
+class PinholeCamera(FisheyeCamera):
+    """
+    Rectilinear camera for an ordinary (non-fisheye) lens.
+
+    The radial mapping is ``r = fx * tan(theta)``, which is the pinhole
+    projection ``u = cx + fx * x / z``. It shares projection, unprojection and
+    the bowl look-up tables with the fisheye models, and it is valid only in
+    front of the camera (theta below 90 deg). ``fov_deg`` is the full diagonal
+    field of view used as the same validity cut-off as on a fisheye.
+
+    Extra attributes: fx, fy (focal lengths in pixels).
+    """
+
+    model = "pinhole"
+
+    def __init__(self, name: str, width: int, height: int, fx: float, fy: float, cx: float, cy: float,
+                 fov_deg: float, rotation, position):
+        """
+        Inputs:  see FisheyeCamera. fx, fy are focal lengths in pixels.
+        Outputs: none.
+        """
+        super().__init__(name, width, height, cx, cy, fy / fx, fov_deg, rotation, position)
+        self.fx = float(fx)
+        self.fy = float(fy)
+
+    def radius_from_theta(self, theta: np.ndarray) -> np.ndarray:
+        """See FisheyeCamera.radius_from_theta. Behind-camera angles stay finite."""
+        theta = np.asarray(theta, dtype=np.float64)
+        # tan() diverges at 90 deg. Callers reject those rays via theta_max.
+        safe = np.clip(theta, 0.0, np.pi / 2.0 - 1e-6)
+        return self.fx * np.tan(safe)
+
+    def theta_from_radius(self, radius: np.ndarray) -> np.ndarray:
+        """See FisheyeCamera.theta_from_radius."""
+        return np.arctan(np.asarray(radius, dtype=np.float64) / self.fx)
+
+    def _intrinsics_dict(self) -> dict:
+        """See FisheyeCamera._intrinsics_dict."""
+        return {"model": self.model, "fx": self.fx, "fy": self.fy}
+
+    @classmethod
+    def from_horizontal_fov(cls, name: str, width: int, height: int, hfov_deg: float,
+                            yaw_deg: float, pitch_deg: float, position, roll_deg: float = 0.0,
+                            cx: float = None, cy: float = None):
+        """
+        Build a pinhole camera from a horizontal field of view and mount angles.
+
+        Square pixels are assumed. ``fov_deg`` is set from the image corners so
+        every pixel of the frame is inside the validity cut-off.
+
+        Inputs:  name, width, height - identity and image size in pixels.
+                 hfov_deg             - full horizontal field of view, degrees.
+                 yaw_deg, pitch_deg, roll_deg - mount angles (see geometry.py).
+                 position             - (3,) camera centre in the vehicle frame.
+                 cx, cy               - principal point; image centre when omitted.
+        Outputs: PinholeCamera.
+        """
+        hfov_deg = float(hfov_deg)
+        if not 1.0 < hfov_deg < 175.0:
+            raise ValueError(
+                f"horizontal field of view must be between 1 and 175 degrees, got {hfov_deg}. "
+                "Lenses wider than about 120 degrees are usually fisheye and need the "
+                "kannala_brandt or radial_poly model.")
+        if cx is None:
+            cx = (width - 1) / 2.0
+        if cy is None:
+            cy = (height - 1) / 2.0
+        fx = ((width - 1) / 2.0) / np.tan(np.deg2rad(hfov_deg) / 2.0)
+        fy = fx
+        aspect = fy / fx
+        corner_radius = 0.0
+        for u in (0.0, float(width - 1)):
+            for v in (0.0, float(height - 1)):
+                corner_radius = max(corner_radius, float(np.hypot(u - cx, (v - cy) / aspect)))
+        # A hair above the corner ray so the corner pixels survive the <= cut-off.
+        fov_deg = min(179.0, np.rad2deg(np.arctan(corner_radius / fx)) * 2.0 + 0.05)
+        rotation = camera_rotation_from_mount(yaw_deg, pitch_deg, roll_deg)
+        return cls(name, width, height, fx, fy, cx, cy, fov_deg, rotation, position)
+
+
 def camera_from_dict(data: dict) -> FisheyeCamera:
     """
     Build a camera of the right model from ``FisheyeCamera.to_dict`` output.
 
     Inputs:  data - camera dictionary (as stored in calibration.json).
-    Outputs: KannalaBrandtCamera or RadialPolyCamera.
+    Outputs: KannalaBrandtCamera, RadialPolyCamera or PinholeCamera.
     """
     intr, extr = data["intrinsics"], data["extrinsics"]
     width, height = data["image_size"]
@@ -341,4 +421,6 @@ def camera_from_dict(data: dict) -> FisheyeCamera:
         return KannalaBrandtCamera(fx=intr["fx"], fy=intr["fy"], k=intr["k"], **common)
     if model == RadialPolyCamera.model:
         return RadialPolyCamera(coeffs=intr["coeffs"], aspect=intr["aspect"], **common)
+    if model == PinholeCamera.model:
+        return PinholeCamera(fx=intr["fx"], fy=intr["fy"], **common)
     raise ValueError(f"Unsupported camera model: {model}")

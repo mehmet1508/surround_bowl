@@ -317,6 +317,23 @@ class BowlViewer:
         self.plotter.render()
         self.plotter.screenshot(str(path))
 
+    def grab(self, view: str) -> np.ndarray:
+        """
+        Render one preset viewpoint into an array.
+
+        Inputs:  view - key of VIEW_PRESETS.
+        Outputs: (H, W, 3) uint8 RGB image. Help and status text are hidden.
+        """
+        self.help_actor.SetVisibility(False)
+        self.status_actor.SetVisibility(False)
+        self.set_view(view)
+        self.plotter.render()
+        # plotter.screenshot(return_img=True) -> (H, W, 3) or (H, W, 4) RGB.
+        image = np.asarray(self.plotter.screenshot(return_img=True))
+        if image.ndim == 3 and image.shape[2] > 3:
+            image = image[:, :, :3]
+        return np.ascontiguousarray(image)
+
     def close(self) -> None:
         """
         Release the render window.

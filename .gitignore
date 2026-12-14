@@ -3,6 +3,8 @@ __pycache__/
 .pytest_cache/
 out/
 data/
+videos/
+.DS_Store
 # Figures derived from SynWoodScape images: the dataset licence forbids use or
 # redistribution without a contract, so they are generated locally only
 # (scripts/make_report_figures.py).
